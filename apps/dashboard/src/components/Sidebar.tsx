@@ -72,7 +72,7 @@ interface SidebarItem {
 
 function preloadSidebarItem(item: Pick<SidebarItem, 'preload'>) {
   item.preload?.().catch(() => {
-    // React.lazy will surface import failures when the route renders.
+    // React Router will surface import failures when the route renders.
   })
 }
 
