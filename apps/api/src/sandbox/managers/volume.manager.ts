@@ -32,6 +32,8 @@ import { LAYERED_VOLUME_PROVIDER, LayeredVolumeProvider, DiskMount } from '../se
 import { VOLUME_BACKEND_LAYERED, VOLUME_BACKEND_S3FUSE } from '../services/volume.service'
 import { Organization } from '../../organization/entities/organization.entity'
 import { EncryptionService } from '../../encryption/encryption.service'
+import { Region } from '../../region/entities/region.entity'
+import { awsRegionFromStorageRegion, layeredBucketNameFor } from '../services/layered/layered-bucket-name'
 
 const VOLUME_STATE_LOCK_KEY = 'volume-state-'
 
@@ -44,13 +46,19 @@ export class VolumeManager
   private readonly logger = new Logger(VolumeManager.name)
   private processingVolumes: Set<string> = new Set()
   private skipTestConnection = false
+  // Default S3 client from S3_REGION. Used by s3fuse and legacy layered.
   private s3Client: S3Client | null = null
+  // Per-AWS-region S3 clients for region-pinned layered volumes, keyed by
+  // bare AWS slug (e.g. "us-east-1"). Same endpoint + creds; only `region` differs.
+  private regionScopedS3Clients: Map<string, S3Client> = new Map()
 
   constructor(
     @InjectRepository(Volume)
     private readonly volumeRepository: Repository<Volume>,
     @InjectRepository(Organization)
     private readonly organizationRepository: Repository<Organization>,
+    @InjectRepository(Region)
+    private readonly regionRepository: Repository<Region>,
     private readonly configService: TypedConfigService,
     @InjectRedis() private readonly redis: Redis,
     private readonly redisLockProvider: RedisLockProvider,
@@ -77,6 +85,54 @@ export class VolumeManager
       },
       forcePathStyle: true,
     })
+  }
+
+  // Lazily builds (and caches) an S3Client scoped to `awsRegion`. Returns
+  // null when S3 is not configured (matches `this.s3Client` semantics).
+  private getS3ClientForAwsRegion(awsRegion: string): S3Client | null {
+    if (!this.configService.get('s3.endpoint')) {
+      return null
+    }
+    const cached = this.regionScopedS3Clients.get(awsRegion)
+    if (cached) {
+      return cached
+    }
+
+    const endpoint = this.configService.getOrThrow('s3.endpoint')
+    const accessKeyId = this.configService.getOrThrow('s3.accessKey')
+    const secretAccessKey = this.configService.getOrThrow('s3.secretKey')
+
+    const client = new S3Client({
+      endpoint: endpoint.startsWith('http') ? endpoint : `http://${endpoint}`,
+      region: awsRegion,
+      credentials: { accessKeyId, secretAccessKey },
+      forcePathStyle: true,
+    })
+    this.regionScopedS3Clients.set(awsRegion, client)
+    return client
+  }
+
+  // Returns `bucketRegion = null` for legacy volumes (regionId IS NULL) so
+  // the bucket name + default client match historical behaviour, and the
+  // resolved storageRegion otherwise (Region.storageRegion ?? env fallback).
+  private async resolveStorageRegionForLayeredVolume(volume: Volume): Promise<{
+    bucketRegion: string | null
+    effectiveStorageRegion: string
+  }> {
+    const fallback = this.configService.get('layered.defaultStorageRegion')
+    if (!fallback) {
+      throw new Error(
+        `Cannot resolve storage region for layered volume ${volume.id}: LAYERED_DEFAULT_STORAGE_REGION is unset.`,
+      )
+    }
+
+    if (!volume.regionId) {
+      return { bucketRegion: null, effectiveStorageRegion: fallback }
+    }
+
+    const region = await this.regionRepository.findOne({ where: { id: volume.regionId } })
+    const storageRegion = region?.storageRegion || fallback
+    return { bucketRegion: storageRegion, effectiveStorageRegion: storageRegion }
   }
 
   // Whether any volume backend is wired up. We start the cron processor as
@@ -280,14 +336,17 @@ export class VolumeManager
     )
   }
 
-  // Idempotent provisioning of the per-organization layered bucket. The
-  // first layered volume in an organization lazily creates the bucket and
-  // persists the chosen name on `organization.layeredBucketName`; later
-  // volumes reuse it.
-  //
-  // When the org has a custom bucket configured (BYOB), we skip creation
-  // and just return the user-supplied bucket name.
-  private async ensureOrgLayeredBucket(volume: Volume): Promise<{ bucketName: string; org: Organization }> {
+  // Idempotently provisions the layered bucket for `volume`. Branches:
+  // BYOB → user-supplied bucket name. Region-pinned → deterministic
+  // `dt-vl-<orgId>-<storageRegion>` on the per-region client. Legacy
+  // (regionId NULL) → historical `daytona-volume-layered-<orgId>` on the
+  // default client.
+  private async ensureLayeredBucket(volume: Volume): Promise<{
+    bucketName: string
+    org: Organization
+    storageRegion: string
+    s3Client: S3Client
+  }> {
     if (!volume.organizationId) {
       throw new Error(`Volume ${volume.id} has no organizationId; cannot provision a per-organization layered bucket.`)
     }
@@ -298,26 +357,44 @@ export class VolumeManager
     }
 
     if (org.customBucketConfig) {
-      return { bucketName: org.customBucketConfig.bucketName, org }
+      // BYOB skips region pinning; storageRegion is just a placeholder for
+      // the layered control plane call.
+      return {
+        bucketName: org.customBucketConfig.bucketName,
+        org,
+        storageRegion: this.configService.get('layered.defaultStorageRegion'),
+        s3Client: this.s3Client as S3Client,
+      }
     }
 
-    if (!this.s3Client) {
+    const { bucketRegion, effectiveStorageRegion } = await this.resolveStorageRegionForLayeredVolume(volume)
+    const bucketName = layeredBucketNameFor(org.id, bucketRegion)
+    const awsRegion = awsRegionFromStorageRegion(effectiveStorageRegion)
+    const s3Client = bucketRegion === null ? this.s3Client : this.getS3ClientForAwsRegion(awsRegion)
+
+    if (!s3Client) {
       throw new Error(
         `Volume ${volume.id} requires layered storage but S3 is not configured on this API. The layered backend stores volume data in a Daytona-owned S3 bucket and requires S3 to be configured.`,
       )
     }
 
-    const bucketName = org.layeredBucketName || `daytona-volume-layered-${org.id}`
-
     try {
-      await this.s3Client.send(new CreateBucketCommand({ Bucket: bucketName }))
+      await s3Client.send(
+        new CreateBucketCommand({
+          Bucket: bucketName,
+          // AWS rejects LocationConstraint=us-east-1 (default region).
+          ...(bucketRegion !== null && awsRegion !== 'us-east-1'
+            ? { CreateBucketConfiguration: { LocationConstraint: awsRegion as never } }
+            : {}),
+        }),
+      )
     } catch (error) {
       if (error?.name !== 'BucketAlreadyOwnedByYou') {
         throw error
       }
     }
 
-    await this.s3Client.send(
+    await s3Client.send(
       new PutBucketTaggingCommand({
         Bucket: bucketName,
         Tagging: {
@@ -325,17 +402,20 @@ export class VolumeManager
             { Key: 'OrganizationId', Value: org.id },
             { Key: 'Purpose', Value: 'layered-volumes' },
             { Key: 'Environment', Value: this.configService.get('environment') },
+            ...(bucketRegion !== null ? [{ Key: 'StorageRegion', Value: bucketRegion }] : []),
           ],
         },
       }),
     )
 
-    if (org.layeredBucketName !== bucketName) {
+    // Only keep the legacy org.layeredBucketName column in sync for legacy
+    // buckets — new per-region names are derived deterministically.
+    if (bucketRegion === null && org.layeredBucketName !== bucketName) {
       org.layeredBucketName = bucketName
       await this.organizationRepository.save(org)
     }
 
-    return { bucketName, org }
+    return { bucketName, org, storageRegion: effectiveStorageRegion, s3Client }
   }
 
   // Builds the layered mount configuration that backs a volume's disk with
@@ -400,10 +480,9 @@ export class VolumeManager
   private async provisionLayeredDisk(volume: Volume, lockKey: string): Promise<void> {
     await this.assertLayeredProvisioningPossible(volume)
 
-    // Step 1: provision (or reuse) the per-org bucket that backs every
-    // layered volume in this organization.
+    // Step 1: provision (or reuse) the bucket backing this layered volume.
     await this.redis.setex(lockKey, 30, '1')
-    const { bucketName, org } = await this.ensureOrgLayeredBucket(volume)
+    const { bucketName, org, storageRegion } = await this.ensureLayeredBucket(volume)
 
     // Step 2: ask the control plane to create a disk that mounts the
     // bucket scoped to this volume's prefix. The disk has its own
@@ -414,7 +493,7 @@ export class VolumeManager
     await this.redis.setex(lockKey, 30, '1')
     let updated: Volume
     try {
-      updated = await this.ensureLayeredDiskFor(volume, bucketName, org)
+      updated = await this.ensureLayeredDiskFor(volume, bucketName, org, storageRegion)
     } catch (error) {
       this.logger.error(`Layered createDisk failed for volume ${volume.id}`, error)
       throw error
@@ -433,14 +512,19 @@ export class VolumeManager
   // (name, configuration), but its initial token is one-time. We
   // intentionally discard that initial token; per-sandbox tokens are
   // minted on first attach via `LayeredVolumeClient.mintMountKey`.
-  private async ensureLayeredDiskFor(volume: Volume, bucketName: string, org: Organization): Promise<Volume> {
+  private async ensureLayeredDiskFor(
+    volume: Volume,
+    bucketName: string,
+    org: Organization,
+    storageRegion: string,
+  ): Promise<Volume> {
     if (volume.layeredDiskId) {
       return volume
     }
 
     const created = await this.layeredClient.createDisk({
       name: volume.getLayeredDiskName(),
-      region: this.layeredClient.getDefaultRegion(),
+      region: storageRegion,
       mount: await this.buildLayeredMount(bucketName, volume, org),
     })
 
@@ -540,7 +624,7 @@ export class VolumeManager
 
   // Empties out the volume's prefix from the org's layered bucket. We do
   // NOT delete the bucket itself — it's shared across every layered volume
-  // in the organization.
+  // in the (org, storageRegion) pair.
   private async deleteLayeredBucketPrefix(volume: Volume, lockKey: string): Promise<void> {
     if (!volume.organizationId) {
       return
@@ -563,6 +647,10 @@ export class VolumeManager
         credentials: { accessKeyId, secretAccessKey },
         forcePathStyle: true,
       })
+    } else if (volume.regionId) {
+      const { bucketRegion, effectiveStorageRegion } = await this.resolveStorageRegionForLayeredVolume(volume)
+      bucketName = layeredBucketNameFor(org!.id, bucketRegion)
+      client = this.getS3ClientForAwsRegion(awsRegionFromStorageRegion(effectiveStorageRegion))
     } else {
       bucketName = org?.layeredBucketName ?? undefined
       client = this.s3Client
@@ -668,6 +756,10 @@ export class VolumeManager
           forcePathStyle: true,
         })
         bucketName = org.customBucketConfig.bucketName
+      } else if (volume.regionId && org) {
+        const { bucketRegion, effectiveStorageRegion } = await this.resolveStorageRegionForLayeredVolume(volume)
+        bucketName = layeredBucketNameFor(org.id, bucketRegion)
+        client = this.getS3ClientForAwsRegion(awsRegionFromStorageRegion(effectiveStorageRegion))
       } else {
         client = this.s3Client
         bucketName = org?.layeredBucketName ?? undefined

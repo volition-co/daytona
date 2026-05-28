@@ -17,10 +17,14 @@ module DaytonaApiClient
   class CreateVolume < ApiModelBase
     attr_accessor :name
 
+    # Daytona Region ID the volume should live in. Only honored for the layered backend; rejected for s3fuse. When omitted, defaults to the organization's default region.
+    attr_accessor :region_id
+
     # Attribute mapping from ruby-style variable name to JSON key.
     def self.attribute_map
       {
-        :'name' => :'name'
+        :'name' => :'name',
+        :'region_id' => :'regionId'
       }
     end
 
@@ -37,7 +41,8 @@ module DaytonaApiClient
     # Attribute type mapping.
     def self.openapi_types
       {
-        :'name' => :'String'
+        :'name' => :'String',
+        :'region_id' => :'String'
       }
     end
 
@@ -67,6 +72,10 @@ module DaytonaApiClient
         self.name = attributes[:'name']
       else
         self.name = nil
+      end
+
+      if attributes.key?(:'region_id')
+        self.region_id = attributes[:'region_id']
       end
     end
 
@@ -105,7 +114,8 @@ module DaytonaApiClient
     def ==(o)
       return true if self.equal?(o)
       self.class == o.class &&
-          name == o.name
+          name == o.name &&
+          region_id == o.region_id
     end
 
     # @see the `==` method
@@ -117,7 +127,7 @@ module DaytonaApiClient
     # Calculates hash code according to all attributes.
     # @return [Integer] Hash code
     def hash
-      [name].hash
+      [name, region_id].hash
     end
 
     # Builds the object from hash

@@ -54,6 +54,10 @@ export interface VolumeDto {
      * Backend that physically stores the volume. Set when the volume is created from the organization default and immutable afterwards.
      */
     'backend': VolumeDtoBackendEnum;
+    /**
+     * Daytona Region ID the volume is pinned to. Populated for layered volumes; null for s3fuse or for legacy layered volumes created before region pinning was introduced.
+     */
+    'regionId'?: string | null;
 }
 
 export const VolumeDtoBackendEnum = {

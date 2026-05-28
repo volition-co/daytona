@@ -111,4 +111,12 @@ public class VolumeDtoTest {
         // TODO: test backend
     }
 
+    /**
+     * Test the property 'regionId'
+     */
+    @Test
+    public void regionIdTest() {
+        // TODO: test regionId
+    }
+
 }

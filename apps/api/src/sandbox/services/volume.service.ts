@@ -5,7 +5,7 @@
 
 import { ConflictException, Injectable, Logger, NotFoundException, ServiceUnavailableException } from '@nestjs/common'
 import { InjectRepository } from '@nestjs/typeorm'
-import { Repository, Not, In } from 'typeorm'
+import { Repository, Not, In, IsNull } from 'typeorm'
 import { Volume } from '../entities/volume.entity'
 import { VolumeState } from '../enums/volume-state.enum'
 import { CreateVolumeDto } from '../dto/create-volume.dto'
@@ -24,6 +24,8 @@ import { SandboxDesiredState } from '../enums/sandbox-desired-state.enum'
 import { SandboxVolume } from '../dto/sandbox.dto'
 import { DtoVolumeDTO } from '@daytona/runner-api-client'
 import { SandboxVolumeMountService } from './sandbox-volume-mount.service'
+import { Region } from '../../region/entities/region.entity'
+import { RegionType } from '../../region/enums/region-type.enum'
 
 export const VOLUME_BACKEND_S3FUSE = 's3fuse'
 export const VOLUME_BACKEND_LAYERED = 'layered'
@@ -44,6 +46,8 @@ export class VolumeService {
   constructor(
     @InjectRepository(Volume)
     private readonly volumeRepository: Repository<Volume>,
+    @InjectRepository(Region)
+    private readonly regionRepository: Repository<Region>,
     private readonly sandboxRepository: SandboxRepository,
     private readonly organizationService: OrganizationService,
     private readonly organizationUsageService: OrganizationUsageService,
@@ -117,6 +121,18 @@ export class VolumeService {
       }
     }
 
+    if (createVolumeDto.regionId && backend !== VOLUME_BACKEND_LAYERED) {
+      throw new BadRequestError(
+        `regionId is only supported for layered volumes (this organization's default volume backend is '${backend}').`,
+      )
+    }
+
+    // BYOB orgs keep using their custom bucket and skip region resolution.
+    let resolvedRegionId: string | null = null
+    if (backend === VOLUME_BACKEND_LAYERED && !organization.customBucketConfig) {
+      resolvedRegionId = await this.resolveLayeredRegionId(organization, createVolumeDto.regionId)
+    }
+
     let pendingVolumeCountIncrement: number | undefined
 
     try {
@@ -154,14 +170,54 @@ export class VolumeService {
       volume.organizationId = organization.id
       volume.state = VolumeState.PENDING_CREATE
       volume.backend = backend
+      volume.regionId = resolvedRegionId
 
       const savedVolume = await this.volumeRepository.save(volume)
-      this.logger.debug(`Created volume ${savedVolume.id} for organization ${organization.id} (backend=${backend})`)
+      this.logger.debug(
+        `Created volume ${savedVolume.id} for organization ${organization.id} (backend=${backend}, regionId=${resolvedRegionId ?? 'none'})`,
+      )
       return savedVolume
     } catch (error) {
       await this.rollbackPendingUsage(organization.id, pendingVolumeCountIncrement)
       throw error
     }
+  }
+
+  // Resolution order: createDto.regionId → org.defaultRegionId → env fallback.
+  // Returns null when no Region was matched but LAYERED_DEFAULT_STORAGE_REGION
+  // is set; downstream uses the env fallback at provision time.
+  private async resolveLayeredRegionId(
+    organization: Organization,
+    requestedRegionId: string | undefined,
+  ): Promise<string | null> {
+    const candidateId = requestedRegionId ?? organization.defaultRegionId ?? null
+    const envFallback = this.configService.get('layered.defaultStorageRegion')
+
+    if (!candidateId) {
+      if (!envFallback) {
+        throw new ServiceUnavailableException(
+          'No region is available for layered volumes: this organization has no default region and LAYERED_DEFAULT_STORAGE_REGION is unset.',
+        )
+      }
+      return null
+    }
+
+    const region = await this.regionRepository.findOne({ where: { id: candidateId } })
+    if (!region) {
+      throw new BadRequestError(`Region '${candidateId}' not found`)
+    }
+
+    if (region.regionType === RegionType.CUSTOM && region.organizationId !== organization.id) {
+      throw new BadRequestError(`Region '${candidateId}' is not accessible to this organization`)
+    }
+
+    if (!region.storageRegion && !envFallback) {
+      throw new ServiceUnavailableException(
+        `Region '${region.id}' has no storageRegion configured and LAYERED_DEFAULT_STORAGE_REGION is unset; cannot provision layered volume.`,
+      )
+    }
+
+    return region.id
   }
 
   async delete(volumeId: string): Promise<void> {

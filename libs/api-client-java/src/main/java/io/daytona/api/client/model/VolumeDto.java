@@ -151,6 +151,11 @@ public class VolumeDto {
   @javax.annotation.Nonnull
   private BackendEnum backend;
 
+  public static final String SERIALIZED_NAME_REGION_ID = "regionId";
+  @SerializedName(SERIALIZED_NAME_REGION_ID)
+  @javax.annotation.Nullable
+  private String regionId;
+
   public VolumeDto() {
   }
 
@@ -324,6 +329,25 @@ public class VolumeDto {
     this.backend = backend;
   }
 
+
+  public VolumeDto regionId(@javax.annotation.Nullable String regionId) {
+    this.regionId = regionId;
+    return this;
+  }
+
+  /**
+   * Daytona Region ID the volume is pinned to. Populated for layered volumes; null for s3fuse or for legacy layered volumes created before region pinning was introduced.
+   * @return regionId
+   */
+  @javax.annotation.Nullable
+  public String getRegionId() {
+    return regionId;
+  }
+
+  public void setRegionId(@javax.annotation.Nullable String regionId) {
+    this.regionId = regionId;
+  }
+
   /**
    * A container for additional, undeclared properties.
    * This is a holder for any undeclared properties as specified with
@@ -387,7 +411,8 @@ public class VolumeDto {
         Objects.equals(this.updatedAt, volumeDto.updatedAt) &&
         Objects.equals(this.lastUsedAt, volumeDto.lastUsedAt) &&
         Objects.equals(this.errorReason, volumeDto.errorReason) &&
-        Objects.equals(this.backend, volumeDto.backend)&&
+        Objects.equals(this.backend, volumeDto.backend) &&
+        Objects.equals(this.regionId, volumeDto.regionId)&&
         Objects.equals(this.additionalProperties, volumeDto.additionalProperties);
   }
 
@@ -397,7 +422,7 @@ public class VolumeDto {
 
   @Override
   public int hashCode() {
-    return Objects.hash(id, name, organizationId, state, createdAt, updatedAt, lastUsedAt, errorReason, backend, additionalProperties);
+    return Objects.hash(id, name, organizationId, state, createdAt, updatedAt, lastUsedAt, errorReason, backend, regionId, additionalProperties);
   }
 
   private static <T> int hashCodeNullable(JsonNullable<T> a) {
@@ -420,6 +445,7 @@ public class VolumeDto {
     sb.append("    lastUsedAt: ").append(toIndentedString(lastUsedAt)).append("\n");
     sb.append("    errorReason: ").append(toIndentedString(errorReason)).append("\n");
     sb.append("    backend: ").append(toIndentedString(backend)).append("\n");
+    sb.append("    regionId: ").append(toIndentedString(regionId)).append("\n");
     sb.append("    additionalProperties: ").append(toIndentedString(additionalProperties)).append("\n");
     sb.append("}");
     return sb.toString();
@@ -439,7 +465,7 @@ public class VolumeDto {
 
   static {
     // a set of all properties/fields (JSON key names)
-    openapiFields = new HashSet<String>(Arrays.asList("id", "name", "organizationId", "state", "createdAt", "updatedAt", "lastUsedAt", "errorReason", "backend"));
+    openapiFields = new HashSet<String>(Arrays.asList("id", "name", "organizationId", "state", "createdAt", "updatedAt", "lastUsedAt", "errorReason", "backend", "regionId"));
 
     // a set of required properties/fields (JSON key names)
     openapiRequiredFields = new HashSet<String>(Arrays.asList("id", "name", "organizationId", "state", "createdAt", "updatedAt", "errorReason", "backend"));
@@ -493,6 +519,9 @@ public class VolumeDto {
       }
       // validate the required field `backend`
       BackendEnum.validateJsonElement(jsonObj.get("backend"));
+      if ((jsonObj.get("regionId") != null && !jsonObj.get("regionId").isJsonNull()) && !jsonObj.get("regionId").isJsonPrimitive()) {
+        throw new IllegalArgumentException(String.format(java.util.Locale.ROOT, "Expected the field `regionId` to be a primitive type in the JSON string but got `%s`", jsonObj.get("regionId").toString()));
+      }
   }
 
   public static class CustomTypeAdapterFactory implements TypeAdapterFactory {

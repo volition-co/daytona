@@ -39,6 +39,8 @@ type VolumeDto struct {
 	ErrorReason NullableString `json:"errorReason"`
 	// Backend that physically stores the volume. Set when the volume is created from the organization default and immutable afterwards.
 	Backend string `json:"backend"`
+	// Daytona Region ID the volume is pinned to. Populated for layered volumes; null for s3fuse or for legacy layered volumes created before region pinning was introduced.
+	RegionId NullableString `json:"regionId,omitempty"`
 	AdditionalProperties map[string]interface{}
 }
 
@@ -305,6 +307,48 @@ func (o *VolumeDto) SetBackend(v string) {
 	o.Backend = v
 }
 
+// GetRegionId returns the RegionId field value if set, zero value otherwise (both if not set or set to explicit null).
+func (o *VolumeDto) GetRegionId() string {
+	if o == nil || IsNil(o.RegionId.Get()) {
+		var ret string
+		return ret
+	}
+	return *o.RegionId.Get()
+}
+
+// GetRegionIdOk returns a tuple with the RegionId field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+// NOTE: If the value is an explicit nil, `nil, true` will be returned
+func (o *VolumeDto) GetRegionIdOk() (*string, bool) {
+	if o == nil {
+		return nil, false
+	}
+	return o.RegionId.Get(), o.RegionId.IsSet()
+}
+
+// HasRegionId returns a boolean if a field has been set.
+func (o *VolumeDto) HasRegionId() bool {
+	if o != nil && o.RegionId.IsSet() {
+		return true
+	}
+
+	return false
+}
+
+// SetRegionId gets a reference to the given NullableString and assigns it to the RegionId field.
+func (o *VolumeDto) SetRegionId(v string) {
+	o.RegionId.Set(&v)
+}
+// SetRegionIdNil sets the value for RegionId to be an explicit nil
+func (o *VolumeDto) SetRegionIdNil() {
+	o.RegionId.Set(nil)
+}
+
+// UnsetRegionId ensures that no value is present for RegionId, not even an explicit nil
+func (o *VolumeDto) UnsetRegionId() {
+	o.RegionId.Unset()
+}
+
 func (o VolumeDto) MarshalJSON() ([]byte, error) {
 	toSerialize,err := o.ToMap()
 	if err != nil {
@@ -326,6 +370,9 @@ func (o VolumeDto) ToMap() (map[string]interface{}, error) {
 	}
 	toSerialize["errorReason"] = o.ErrorReason.Get()
 	toSerialize["backend"] = o.Backend
+	if o.RegionId.IsSet() {
+		toSerialize["regionId"] = o.RegionId.Get()
+	}
 
 	for key, value := range o.AdditionalProperties {
 		toSerialize[key] = value
@@ -385,6 +432,7 @@ func (o *VolumeDto) UnmarshalJSON(data []byte) (err error) {
 		delete(additionalProperties, "lastUsedAt")
 		delete(additionalProperties, "errorReason")
 		delete(additionalProperties, "backend")
+		delete(additionalProperties, "regionId")
 		o.AdditionalProperties = additionalProperties
 	}
 

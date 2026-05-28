@@ -76,6 +76,11 @@ export class Volume {
   @Column({ nullable: true })
   layeredRegion?: string
 
+  // Daytona Region.id the volume is pinned to (layered only). NULL for
+  // s3fuse and for legacy layered volumes that pre-date region pinning.
+  @Column({ nullable: true })
+  regionId?: string | null
+
   // Bucket name used when backend = 's3fuse'. Each s3fuse volume gets its
   // own bucket.
   public getBucketName(): string {

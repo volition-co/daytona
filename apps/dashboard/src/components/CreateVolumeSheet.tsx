@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { ScrollArea } from '@/components/ui/scroll-area'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import {
   Sheet,
   SheetContent,
@@ -19,21 +20,26 @@ import {
 } from '@/components/ui/sheet'
 import { Spinner } from '@/components/ui/spinner'
 import { useCreateVolumeMutation } from '@/hooks/mutations/useCreateVolumeMutation'
+import { useRegions } from '@/hooks/useRegions'
 import { useSelectedOrganization } from '@/hooks/useSelectedOrganization'
 import { handleApiError } from '@/lib/error-handling'
+import { getRegionFullDisplayName } from '@/lib/utils'
+import { OrganizationDefaultVolumeBackendEnum } from '@daytona/api-client'
 import { useForm } from '@tanstack/react-form'
-import { Ref, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react'
+import { Ref, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { z } from 'zod'
 
 const formSchema = z.object({
   name: z.string().trim().min(1, 'Volume name is required'),
+  regionId: z.string().optional(),
 })
 
 type FormValues = z.infer<typeof formSchema>
 
 const defaultValues: FormValues = {
   name: '',
+  regionId: undefined,
 }
 
 export const CreateVolumeSheet = ({
@@ -48,15 +54,27 @@ export const CreateVolumeSheet = ({
   const [open, setOpen] = useState(false)
 
   const { selectedOrganization } = useSelectedOrganization()
+  const { availableRegions, loadingAvailableRegions } = useRegions()
   const { reset: resetCreateVolumeMutation, ...createVolumeMutation } = useCreateVolumeMutation()
   const formRef = useRef<HTMLFormElement>(null)
+
+  const isLayeredOrg = selectedOrganization?.defaultVolumeBackend === OrganizationDefaultVolumeBackendEnum.LAYERED
+  const regionOptions = useMemo(() => availableRegions.filter((region) => !!region.storageRegion), [availableRegions])
+
+  const formDefaultValues = useMemo<FormValues>(
+    () => ({
+      ...defaultValues,
+      regionId: isLayeredOrg ? selectedOrganization?.defaultRegionId : undefined,
+    }),
+    [isLayeredOrg, selectedOrganization?.defaultRegionId],
+  )
 
   useImperativeHandle(ref, () => ({
     open: () => setOpen(true),
   }))
 
   const form = useForm({
-    defaultValues,
+    defaultValues: formDefaultValues,
     validators: {
       onSubmit: formSchema,
     },
@@ -81,6 +99,7 @@ export const CreateVolumeSheet = ({
         await createVolumeMutation.mutateAsync({
           volume: {
             name: volumeName,
+            regionId: isLayeredOrg ? value.regionId : undefined,
           },
           organizationId: selectedOrganization.id,
         })
@@ -95,9 +114,9 @@ export const CreateVolumeSheet = ({
   const { reset: resetForm } = form
 
   const resetState = useCallback(() => {
-    resetForm(defaultValues)
+    resetForm(formDefaultValues)
     resetCreateVolumeMutation()
-  }, [resetForm, resetCreateVolumeMutation])
+  }, [resetForm, formDefaultValues, resetCreateVolumeMutation])
 
   useEffect(() => {
     if (open) {
@@ -150,6 +169,34 @@ export const CreateVolumeSheet = ({
                 )
               }}
             </form.Field>
+
+            {isLayeredOrg && (
+              <form.Field name="regionId">
+                {(field) => (
+                  <Field>
+                    <FieldLabel htmlFor={field.name}>Region</FieldLabel>
+                    <Select value={field.state.value ?? ''} onValueChange={field.handleChange}>
+                      <SelectTrigger
+                        className="h-8"
+                        id={field.name}
+                        disabled={loadingAvailableRegions}
+                        loading={loadingAvailableRegions}
+                      >
+                        <SelectValue placeholder={loadingAvailableRegions ? 'Loading regions...' : 'Select a region'} />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {regionOptions.map((region) => (
+                          <SelectItem key={region.id} value={region.id}>
+                            {getRegionFullDisplayName(region)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FieldDescription>The region where the volume's data will be stored.</FieldDescription>
+                  </Field>
+                )}
+              </form.Field>
+            )}
           </form>
         </ScrollArea>
 

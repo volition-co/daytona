@@ -42,6 +42,9 @@ module DaytonaApiClient
     # Backend that physically stores the volume. Set when the volume is created from the organization default and immutable afterwards.
     attr_accessor :backend
 
+    # Daytona Region ID the volume is pinned to. Populated for layered volumes; null for s3fuse or for legacy layered volumes created before region pinning was introduced.
+    attr_accessor :region_id
+
     class EnumAttributeValidator
       attr_reader :datatype
       attr_reader :allowable_values
@@ -75,7 +78,8 @@ module DaytonaApiClient
         :'updated_at' => :'updatedAt',
         :'last_used_at' => :'lastUsedAt',
         :'error_reason' => :'errorReason',
-        :'backend' => :'backend'
+        :'backend' => :'backend',
+        :'region_id' => :'regionId'
       }
     end
 
@@ -100,7 +104,8 @@ module DaytonaApiClient
         :'updated_at' => :'String',
         :'last_used_at' => :'String',
         :'error_reason' => :'String',
-        :'backend' => :'String'
+        :'backend' => :'String',
+        :'region_id' => :'String'
       }
     end
 
@@ -109,6 +114,7 @@ module DaytonaApiClient
       Set.new([
         :'last_used_at',
         :'error_reason',
+        :'region_id'
       ])
     end
 
@@ -178,6 +184,10 @@ module DaytonaApiClient
         self.backend = attributes[:'backend']
       else
         self.backend = nil
+      end
+
+      if attributes.key?(:'region_id')
+        self.region_id = attributes[:'region_id']
       end
     end
 
@@ -316,7 +326,8 @@ module DaytonaApiClient
           updated_at == o.updated_at &&
           last_used_at == o.last_used_at &&
           error_reason == o.error_reason &&
-          backend == o.backend
+          backend == o.backend &&
+          region_id == o.region_id
     end
 
     # @see the `==` method
@@ -328,7 +339,7 @@ module DaytonaApiClient
     # Calculates hash code according to all attributes.
     # @return [Integer] Hash code
     def hash
-      [id, name, organization_id, state, created_at, updated_at, last_used_at, error_reason, backend].hash
+      [id, name, organization_id, state, created_at, updated_at, last_used_at, error_reason, backend, region_id].hash
     end
 
     # Builds the object from hash

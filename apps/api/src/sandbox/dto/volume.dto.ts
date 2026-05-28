@@ -70,6 +70,13 @@ export class VolumeDto {
   })
   backend: string
 
+  @ApiPropertyOptional({
+    description:
+      'Daytona Region ID the volume is pinned to. Populated for layered volumes; null for s3fuse or for legacy layered volumes created before region pinning was introduced.',
+    nullable: true,
+  })
+  regionId?: string | null
+
   static fromVolume(volume: Volume): VolumeDto {
     return {
       id: volume.id,
@@ -81,6 +88,7 @@ export class VolumeDto {
       lastUsedAt: volume.lastUsedAt?.toISOString(),
       errorReason: volume.errorReason,
       backend: volume.backend,
+      regionId: volume.regionId ?? null,
     }
   }
 }

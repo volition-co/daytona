@@ -16,5 +16,9 @@
 
 export interface CreateVolume {
     'name': string;
+    /**
+     * Daytona Region ID the volume should live in. Only honored for the layered backend; rejected for s3fuse. When omitted, defaults to the organization\'s default region.
+     */
+    'regionId'?: string;
 }
 

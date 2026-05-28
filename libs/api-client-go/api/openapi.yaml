@@ -10285,6 +10285,7 @@ components:
         name: us-east-1
         sshGatewayUrl: http://ssh-gateway.example.com
         id: "123456789012"
+        storageRegion: aws-us-east-1
         updatedAt: 2023-01-01T00:00:00.000Z
       properties:
         id:
@@ -10326,6 +10327,13 @@ components:
         snapshotManagerUrl:
           description: Snapshot Manager URL for the region
           example: http://snapshot-manager.example.com
+          nullable: true
+          type: string
+        storageRegion:
+          description: Provider-prefixed storage region slug (e.g. "aws-us-east-1")
+            used to pin layered volumes to a specific AWS S3 region. NULL means no
+            layered storage is configured for this region. Operator-set.
+          example: aws-us-east-1
           nullable: true
           type: string
       required:
@@ -10414,6 +10422,7 @@ components:
         snapshotManagerUrl: https://snapshot-manager.example.com
         proxyUrl: https://proxy.example.com
         sshGatewayUrl: ssh://ssh-gateway.example.com
+        storageRegion: aws-us-east-1
       properties:
         proxyUrl:
           description: Proxy URL for the region
@@ -10428,6 +10437,13 @@ components:
         snapshotManagerUrl:
           description: Snapshot Manager URL for the region
           example: https://snapshot-manager.example.com
+          nullable: true
+          type: string
+        storageRegion:
+          description: Provider-prefixed storage region slug (e.g. "aws-us-east-1")
+            used to pin layered volumes to a specific AWS S3 region. Pass null to
+            clear.
+          example: aws-us-east-1
           nullable: true
           type: string
       type: object
@@ -13969,6 +13985,7 @@ components:
         organizationId: 123e4567-e89b-12d3-a456-426614174000
         createdAt: 2023-01-01T00:00:00.000Z
         lastUsedAt: 2023-01-01T00:00:00.000Z
+        regionId: regionId
         errorReason: Error processing volume
         name: my-volume
         backend: s3fuse
@@ -14019,6 +14036,12 @@ components:
           - layered
           example: s3fuse
           type: string
+        regionId:
+          description: Daytona Region ID the volume is pinned to. Populated for layered
+            volumes; null for s3fuse or for legacy layered volumes created before
+            region pinning was introduced.
+          nullable: true
+          type: string
       required:
       - backend
       - createdAt
@@ -14031,9 +14054,15 @@ components:
       type: object
     CreateVolume:
       example:
+        regionId: regionId
         name: name
       properties:
         name:
+          type: string
+        regionId:
+          description: "Daytona Region ID the volume should live in. Only honored\
+            \ for the layered backend; rejected for s3fuse. When omitted, defaults\
+            \ to the organization's default region."
           type: string
       required:
       - name

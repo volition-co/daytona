@@ -101,6 +101,12 @@ const configuration = {
     // Optional override of the per-region control-plane base URL. Format:
     // LAYERED_CONTROL_URL_<REGION>=<https://...>
     // If unset for a region, the client falls back to the documented default.
+
+    // Fallback storageRegion (e.g. "aws-us-east-1") used when a layered
+    // volume's Region has no storageRegion set. Falls back to
+    // LAYERED_DEFAULT_REGION for single-region deployments.
+    defaultStorageRegion:
+      process.env.LAYERED_DEFAULT_STORAGE_REGION || process.env.LAYERED_DEFAULT_REGION || 'aws-us-east-1',
   },
   notificationGatewayDisabled: process.env.NOTIFICATION_GATEWAY_DISABLED === 'true',
   skipConnections: process.env.SKIP_CONNECTIONS === 'true',
