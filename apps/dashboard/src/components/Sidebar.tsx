@@ -22,7 +22,7 @@ import { RoutePath } from '@/enums/RoutePath'
 import { useCommandPaletteAnalytics } from '@/hooks/useCommandPaletteAnalytics'
 import { useSelectedOrganization } from '@/hooks/useSelectedOrganization'
 import { cn, getMetaKey } from '@/lib/utils'
-import * as routes from '@/routes'
+import { lazyRoutes } from '@/routes'
 import { usePylonCommands } from '@/vendor/pylon'
 import { OrganizationRolePermissionsEnum, OrganizationUserRoleEnum } from '@daytona/api-client'
 import {
@@ -112,19 +112,19 @@ export function Sidebar({ isBannerVisible, billingEnabled, version }: SidebarPro
         icon: <Container size={16} strokeWidth={1.5} />,
         label: 'Sandboxes',
         path: RoutePath.SANDBOXES,
-        preload: routes.Sandboxes.preload,
+        preload: lazyRoutes.Sandboxes,
       },
       {
         icon: <Box size={16} strokeWidth={1.5} />,
         label: 'Snapshots',
         path: RoutePath.SNAPSHOTS,
-        preload: routes.Snapshots.preload,
+        preload: lazyRoutes.Snapshots,
       },
       {
         icon: <PackageOpen size={16} strokeWidth={1.5} />,
         label: 'Registries',
         path: RoutePath.REGISTRIES,
-        preload: routes.Registries.preload,
+        preload: lazyRoutes.Registries,
       },
     ]
     if (authenticatedUserHasPermission(OrganizationRolePermissionsEnum.READ_VOLUMES)) {
@@ -132,7 +132,7 @@ export function Sidebar({ isBannerVisible, billingEnabled, version }: SidebarPro
         icon: <HardDrive size={16} strokeWidth={1.5} />,
         label: 'Volumes',
         path: RoutePath.VOLUMES,
-        preload: routes.Volumes.preload,
+        preload: lazyRoutes.Volumes,
       })
     }
 
@@ -141,7 +141,7 @@ export function Sidebar({ isBannerVisible, billingEnabled, version }: SidebarPro
         icon: <TextSearch size={16} strokeWidth={1.5} />,
         label: 'Audit Logs',
         path: RoutePath.AUDIT_LOGS,
-        preload: routes.AuditLogs.preload,
+        preload: lazyRoutes.AuditLogs,
       })
     }
 
@@ -154,7 +154,7 @@ export function Sidebar({ isBannerVisible, billingEnabled, version }: SidebarPro
         icon: <KeyRound size={16} strokeWidth={1.5} />,
         label: 'API Keys',
         path: RoutePath.KEYS,
-        preload: routes.Keys.preload,
+        preload: lazyRoutes.Keys,
       },
     ]
 
@@ -162,7 +162,7 @@ export function Sidebar({ isBannerVisible, billingEnabled, version }: SidebarPro
       icon: <Mail size={16} strokeWidth={1.5} />,
       label: 'Webhooks',
       path: RoutePath.WEBHOOKS,
-      preload: routes.Webhooks.preload,
+      preload: lazyRoutes.Webhooks,
     })
 
     if (authenticatedUserOrganizationMember?.role === OrganizationUserRoleEnum.OWNER) {
@@ -170,7 +170,7 @@ export function Sidebar({ isBannerVisible, billingEnabled, version }: SidebarPro
         icon: <LockKeyhole size={16} strokeWidth={1.5} />,
         label: 'Limits',
         path: RoutePath.LIMITS,
-        preload: routes.Limits.preload,
+        preload: lazyRoutes.Limits,
       })
     }
 
@@ -178,7 +178,7 @@ export function Sidebar({ isBannerVisible, billingEnabled, version }: SidebarPro
       icon: <Users size={16} strokeWidth={1.5} />,
       label: 'Members',
       path: RoutePath.MEMBERS,
-      preload: routes.OrganizationMembers.preload,
+      preload: lazyRoutes.OrganizationMembers,
     })
     // TODO: uncomment when we allow creating custom roles
     // if (authenticatedUserOrganizationMember?.role === OrganizationUserRoleEnum.OWNER) {
@@ -189,7 +189,7 @@ export function Sidebar({ isBannerVisible, billingEnabled, version }: SidebarPro
       icon: <Settings size={16} strokeWidth={1.5} />,
       label: 'Settings',
       path: RoutePath.SETTINGS,
-      preload: routes.OrganizationSettings.preload,
+      preload: lazyRoutes.OrganizationSettings,
     })
 
     return arr
@@ -205,13 +205,13 @@ export function Sidebar({ isBannerVisible, billingEnabled, version }: SidebarPro
         icon: <ChartColumn size={16} strokeWidth={1.5} />,
         label: 'Spending',
         path: RoutePath.BILLING_SPENDING,
-        preload: routes.Spending.preload,
+        preload: lazyRoutes.Spending,
       },
       {
         icon: <CreditCard size={16} strokeWidth={1.5} />,
         label: 'Wallet',
         path: RoutePath.BILLING_WALLET,
-        preload: routes.Wallet.preload,
+        preload: lazyRoutes.Wallet,
       },
     ]
   }, [billingEnabled, authenticatedUserOrganizationMember?.role])
@@ -226,7 +226,7 @@ export function Sidebar({ isBannerVisible, billingEnabled, version }: SidebarPro
         icon: <MapPinned size={16} strokeWidth={1.5} />,
         label: 'Regions',
         path: RoutePath.REGIONS,
-        preload: routes.Regions.preload,
+        preload: lazyRoutes.Regions,
       },
     ]
 
@@ -235,7 +235,7 @@ export function Sidebar({ isBannerVisible, billingEnabled, version }: SidebarPro
         icon: <Server size={16} strokeWidth={1.5} />,
         label: 'Runners',
         path: RoutePath.RUNNERS,
-        preload: routes.Runners.preload,
+        preload: lazyRoutes.Runners,
       })
     }
 
@@ -248,7 +248,7 @@ export function Sidebar({ isBannerVisible, billingEnabled, version }: SidebarPro
         icon: <Joystick size={16} strokeWidth={1.5} />,
         label: 'Playground',
         path: RoutePath.PLAYGROUND,
-        preload: routes.Playground.preload,
+        preload: lazyRoutes.Playground,
       },
     ]
   }, [])
@@ -274,19 +274,19 @@ export function Sidebar({ isBannerVisible, billingEnabled, version }: SidebarPro
           path: RoutePath.ACCOUNT_SETTINGS,
           label: 'Account Settings',
           icon: <Settings size={16} strokeWidth={1.5} />,
-          preload: routes.AccountSettings.preload,
+          preload: lazyRoutes.AccountSettings,
         },
         {
           path: RoutePath.USER_INVITATIONS,
           label: 'Invitations',
           icon: <Mail size={16} strokeWidth={1.5} />,
-          preload: routes.UserOrganizationInvitations.preload,
+          preload: lazyRoutes.UserOrganizationInvitations,
         },
         {
           path: RoutePath.ONBOARDING,
           label: 'Onboarding',
           icon: <ListChecks size={16} strokeWidth={1.5} />,
-          preload: routes.Onboarding.preload,
+          preload: lazyRoutes.Onboarding,
         },
       )
   }, [sidebarGroups])

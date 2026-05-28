@@ -38,7 +38,7 @@ import NotFound from './pages/NotFound'
 import { ApiProvider } from './providers/ApiProvider'
 import { RegionsProvider } from './providers/RegionsProvider'
 import { SvixProvider } from './providers/SvixProvider'
-import * as routeModules from './routes'
+import { lazyRoutes } from './routes'
 
 // Simple redirection components for external URLs
 const DocsRedirect = () => {
@@ -272,11 +272,11 @@ const router = createBrowserRouter([
         element: <DashboardRoute />,
         children: [
           { index: true, element: <DashboardIndexRedirect /> },
-          { path: getRouteSubPath(RoutePath.KEYS), lazy: routeModules.Keys.lazy },
-          { path: getRouteSubPath(RoutePath.SANDBOXES), lazy: routeModules.Sandboxes.lazy },
-          { path: getRouteSubPath(RoutePath.SANDBOX_DETAILS), lazy: routeModules.SandboxDetails.lazy },
-          { path: getRouteSubPath(RoutePath.SNAPSHOTS), lazy: routeModules.Snapshots.lazy },
-          { path: getRouteSubPath(RoutePath.REGISTRIES), lazy: routeModules.Registries.lazy },
+          { path: getRouteSubPath(RoutePath.KEYS), lazy: lazyRoutes.Keys },
+          { path: getRouteSubPath(RoutePath.SANDBOXES), lazy: lazyRoutes.Sandboxes },
+          { path: getRouteSubPath(RoutePath.SANDBOX_DETAILS), lazy: lazyRoutes.SandboxDetails },
+          { path: getRouteSubPath(RoutePath.SNAPSHOTS), lazy: lazyRoutes.Snapshots },
+          { path: getRouteSubPath(RoutePath.REGISTRIES), lazy: lazyRoutes.Registries },
           {
             path: getRouteSubPath(RoutePath.VOLUMES),
             element: (
@@ -284,29 +284,29 @@ const router = createBrowserRouter([
                 requiredPermissions={[OrganizationRolePermissionsEnum.READ_VOLUMES]}
               />
             ),
-            children: [{ index: true, lazy: routeModules.Volumes.lazy }],
+            children: [{ index: true, lazy: lazyRoutes.Volumes }],
           },
           {
             path: getRouteSubPath(RoutePath.LIMITS),
             element: <OwnerAccessOrganizationOutlet />,
-            children: [{ index: true, lazy: routeModules.Limits.lazy }],
+            children: [{ index: true, lazy: lazyRoutes.Limits }],
           },
           {
             path: getRouteSubPath(RoutePath.BILLING_SPENDING),
             element: <BillingOwnerAccessOutlet />,
-            children: [{ index: true, lazy: routeModules.Spending.lazy }],
+            children: [{ index: true, lazy: lazyRoutes.Spending }],
           },
           {
             path: getRouteSubPath(RoutePath.BILLING_WALLET),
             element: <BillingOwnerAccessOutlet />,
-            children: [{ index: true, lazy: routeModules.Wallet.lazy }],
+            children: [{ index: true, lazy: lazyRoutes.Wallet }],
           },
           {
             path: getRouteSubPath(RoutePath.EMAIL_VERIFY),
             element: <BillingEnabledOutlet />,
-            children: [{ index: true, lazy: routeModules.EmailVerify.lazy }],
+            children: [{ index: true, lazy: lazyRoutes.EmailVerify }],
           },
-          { path: getRouteSubPath(RoutePath.MEMBERS), lazy: routeModules.OrganizationMembers.lazy },
+          { path: getRouteSubPath(RoutePath.MEMBERS), lazy: lazyRoutes.OrganizationMembers },
           {
             path: getRouteSubPath(RoutePath.AUDIT_LOGS),
             element: (
@@ -314,29 +314,29 @@ const router = createBrowserRouter([
                 requiredPermissions={[OrganizationRolePermissionsEnum.READ_AUDIT_LOGS]}
               />
             ),
-            children: [{ index: true, lazy: routeModules.AuditLogs.lazy }],
+            children: [{ index: true, lazy: lazyRoutes.AuditLogs }],
           },
-          { path: getRouteSubPath(RoutePath.SETTINGS), lazy: routeModules.OrganizationSettings.lazy },
+          { path: getRouteSubPath(RoutePath.SETTINGS), lazy: lazyRoutes.OrganizationSettings },
           {
             path: getRouteSubPath(RoutePath.REGIONS),
             element: <RequiredFeatureFlagOutlet flagKey={FeatureFlags.ORGANIZATION_INFRASTRUCTURE} />,
-            children: [{ index: true, lazy: routeModules.Regions.lazy }],
+            children: [{ index: true, lazy: lazyRoutes.Regions }],
           },
           {
             path: getRouteSubPath(RoutePath.RUNNERS),
             element: <RunnersAccessOutlet />,
-            children: [{ index: true, lazy: routeModules.Runners.lazy }],
+            children: [{ index: true, lazy: lazyRoutes.Runners }],
           },
-          { path: getRouteSubPath(RoutePath.ACCOUNT_SETTINGS), lazy: routeModules.AccountSettings.lazy },
-          { path: getRouteSubPath(RoutePath.USER_INVITATIONS), lazy: routeModules.UserOrganizationInvitations.lazy },
-          { path: getRouteSubPath(RoutePath.ONBOARDING), lazy: routeModules.Onboarding.lazy },
-          { path: getRouteSubPath(RoutePath.PLAYGROUND), lazy: routeModules.Playground.lazy },
+          { path: getRouteSubPath(RoutePath.ACCOUNT_SETTINGS), lazy: lazyRoutes.AccountSettings },
+          { path: getRouteSubPath(RoutePath.USER_INVITATIONS), lazy: lazyRoutes.UserOrganizationInvitations },
+          { path: getRouteSubPath(RoutePath.ONBOARDING), lazy: lazyRoutes.Onboarding },
+          { path: getRouteSubPath(RoutePath.PLAYGROUND), lazy: lazyRoutes.Playground },
           {
             path: getRouteSubPath(RoutePath.WEBHOOKS),
             element: <WebhooksOutlet />,
             children: [
-              { index: true, lazy: routeModules.Webhooks.lazy },
-              { path: ':endpointId', lazy: routeModules.WebhookEndpointDetails.lazy },
+              { index: true, lazy: lazyRoutes.Webhooks },
+              { path: ':endpointId', lazy: lazyRoutes.WebhookEndpointDetails },
             ],
           },
         ],
