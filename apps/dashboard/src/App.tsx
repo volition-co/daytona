@@ -39,28 +39,29 @@ import NotFound from './pages/NotFound'
 import { ApiProvider } from './providers/ApiProvider'
 import { RegionsProvider } from './providers/RegionsProvider'
 import { SvixProvider } from './providers/SvixProvider'
-
-const AccountSettings = React.lazy(() => import('./pages/AccountSettings'))
-const AuditLogs = React.lazy(() => import('./pages/AuditLogs'))
-const EmailVerify = React.lazy(() => import('./pages/EmailVerify'))
-const Keys = React.lazy(() => import('./pages/Keys'))
-const Limits = React.lazy(() => import('./pages/Limits'))
-const Onboarding = React.lazy(() => import('./pages/Onboarding'))
-const OrganizationMembers = React.lazy(() => import('./pages/OrganizationMembers'))
-const OrganizationSettings = React.lazy(() => import('./pages/OrganizationSettings'))
-const Playground = React.lazy(() => import('./pages/Playground'))
-const Regions = React.lazy(() => import('./pages/Regions'))
-const Registries = React.lazy(() => import('./pages/Registries'))
-const Runners = React.lazy(() => import('./pages/Runners'))
-const SandboxDetails = React.lazy(() => import('./components/sandboxes/SandboxDetails'))
-const Sandboxes = React.lazy(() => import('./pages/Sandboxes'))
-const Snapshots = React.lazy(() => import('./pages/Snapshots'))
-const Spending = React.lazy(() => import('./pages/Spending'))
-const UserOrganizationInvitations = React.lazy(() => import('./pages/UserOrganizationInvitations'))
-const Volumes = React.lazy(() => import('./pages/Volumes'))
-const Wallet = React.lazy(() => import('./pages/Wallet'))
-const WebhookEndpointDetails = React.lazy(() => import('./pages/WebhookEndpointDetails'))
-const Webhooks = React.lazy(() => import('./pages/Webhooks'))
+import {
+  AccountSettings,
+  AuditLogs,
+  EmailVerify,
+  Keys,
+  Limits,
+  Onboarding,
+  OrganizationMembers,
+  OrganizationSettings,
+  Playground,
+  Regions,
+  Registries,
+  Runners,
+  SandboxDetails,
+  Sandboxes,
+  Snapshots,
+  Spending,
+  UserOrganizationInvitations,
+  Volumes,
+  Wallet,
+  WebhookEndpointDetails,
+  Webhooks,
+} from './routes'
 
 // Simple redirection components for external URLs
 const DocsRedirect = () => {
